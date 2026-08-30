@@ -1,0 +1,42 @@
+CURUPIX — versão piloto 1.0 (autônoma)
+Cada centavo deixa pegada.
+Desenvolvido por Felipe Leal — felipe.leal@gestao.gov.br — WhatsApp (91) 98047-2147
+
+O QUE TEM NESTA PASTA
+  index.html               o app inteiro (não precisa de servidor nem banco de dados)
+  manifest.webmanifest     faz o app abrir em tela cheia, com ícone próprio
+  sw.js                    permite abrir o app sem internet
+  icon-180 / 192 / 512     ícones do atalho
+  icon-512-maskable        ícone para Android
+  favicon.png              ícone da aba do navegador
+
+REGRA DE OURO
+  Os cinco arquivos precisam ficar JUNTOS, na mesma pasta. Não renomeie nenhum.
+
+COMO PUBLICAR (GitHub Pages, grátis)
+  1. Crie uma conta em github.com
+  2. New repository → nome: curupix → Public → Create
+  3. Add file → Upload files → arraste TODOS os arquivos desta pasta → Commit
+  4. Settings → Pages → Branch: main / (root) → Save
+  5. Aguarde 1 a 2 minutos. O endereço será:
+     https://SEUUSUARIO.github.io/curupix/
+
+COMO INSTALAR NO IPHONE
+  1. Abra o endereço no SAFARI (não funciona pelo Chrome)
+  2. Botão Compartilhar (quadrado com seta para cima)
+  3. Adicionar à Tela de Início
+  4. Nome: Curupix → Adicionar
+
+COMO INSTALAR NO ANDROID
+  1. Abra o endereço no Chrome
+  2. Menu (três pontos) → Instalar aplicativo
+
+ONDE FICAM OS DADOS
+  Só no aparelho de quem usa. Nada é enviado para lugar nenhum.
+  Por isso: Painel → Dados → Baixar cópia de segurança, de vez em quando.
+  Para migrar de celular: baixe a cópia no antigo e use Restaurar no novo.
+
+ATUALIZAR O APP DEPOIS
+  Suba os arquivos novos por cima e mude a linha
+      const CACHE = "curupix-1.0";
+  no sw.js para "curupix-1.1". Sem isso, o celular continua abrindo a versão antiga.
