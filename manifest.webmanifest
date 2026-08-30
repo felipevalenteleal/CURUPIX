@@ -1,0 +1,19 @@
+{
+  "name": "Curupix — controle financeiro",
+  "short_name": "Curupix",
+  "description": "Cada centavo deixa pegada. Gastos do dia, contas fixas, receitas e faturas de cartão.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1A15",
+  "theme_color": "#0E1A15",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
