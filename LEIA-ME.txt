@@ -9,6 +9,8 @@ O QUE TEM NESTA PASTA
   icon-180 / 192 / 512     ícones do atalho
   icon-512-maskable        ícone para Android
   favicon.png              ícone da aba do navegador
+  pdf.min.js               leitor de PDF (permite importar a fatura em PDF)
+  pdf.worker.min.js        idem, parte pesada do leitor
 
 REGRA DE OURO
   Os cinco arquivos precisam ficar JUNTOS, na mesma pasta. Não renomeie nenhum.
@@ -30,6 +32,11 @@ COMO INSTALAR NO IPHONE
 COMO INSTALAR NO ANDROID
   1. Abra o endereço no Chrome
   2. Menu (três pontos) → Instalar aplicativo
+
+IMPORTAR FATURA
+  Painel → Dados → Importar fatura ou extrato.
+  Aceita PDF da fatura, OFX do extrato ou CSV com data, descrição e valor.
+  Fatura escaneada como imagem não funciona: o texto precisa ser selecionável.
 
 ONDE FICAM OS DADOS
   Só no aparelho de quem usa. Nada é enviado para lugar nenhum.

@@ -231,6 +231,13 @@
   .fat .l{font-size:14px;font-weight:700}
   .fat .s{font-size:11px;color:var(--ink2);margin-top:4px;line-height:1.4}
   .fat .v{font-family:var(--mono);font-size:17px;font-weight:600;white-space:nowrap}
+  .fat.col{display:block}
+  .fath{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .quebra{display:grid;grid-template-columns:1fr auto;gap:7px 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2);align-items:center}
+  .quebra span{display:flex;align-items:center;gap:7px}
+  .quebra i{width:8px;height:8px;border-radius:2px;flex:none}
+  .quebra b{font-family:var(--mono);font-size:12.5px;color:var(--ink);text-align:right}
+  .tag.p.nova{background:var(--tucupi);color:var(--noite);border-color:var(--tucupi)}
   .cat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
   .cat .n{font-size:14px;font-weight:600}
   .cat .v{font-family:var(--mono);font-size:14px;text-align:right}
@@ -458,10 +465,12 @@ function resumo(r){
   const t=txMes(r);
   const varv=t.filter(x=>!x.pt).reduce((a,x)=>a+x.valor,0);
   const parc=t.filter(x=>x.pt).reduce((a,x)=>a+x.valor,0);
+  const parcNova=t.filter(x=>x.pt&&x.pn===1).reduce((a,x)=>a+x.valor,0);   // parcelamento aberto neste ciclo
+  const parcAnt=t.filter(x=>x.pt&&x.pn>1).reduce((a,x)=>a+x.valor,0);      // compromisso de meses anteriores
   const fx=fixasMes(r), fixas=fx.reduce((a,f)=>a+f.valor,0), fixasPg=fx.filter(f=>f.pago).reduce((a,f)=>a+f.valor,0);
   const rc=recMes(r), receita=rc.reduce((a,x)=>a+x.valor,0), recebido=rc.filter(x=>x.ok).reduce((a,x)=>a+x.valor,0);
   const saida=varv+parc+fixas;
-  return {varv,parc,fixas,fixasPg,fixasAb:fixas-fixasPg,receita,recebido,saida,sobra:receita-saida,fx,rc,t};
+  return {varv,parc,parcNova,parcAnt,fixas,fixasPg,fixasAb:fixas-fixasPg,receita,recebido,saida,sobra:receita-saida,fx,rc,t};
 }
 
 /* ================= ABA 1: DIA A DIA ================= */
@@ -560,7 +569,7 @@ function viewDia(){
     <div class="micst" id="micSt"></div>
     <div class="hint">Sem indicar nada, vai para <b>${esc(pc.curto)}</b>.${outros.length?` Escreva <b>${outros.join("</b> ou <b>")}</b> para mudar de forma de pagamento.`:""} Use <b>6x</b> para parcelar e <b>ontem</b> ou <b>dia 12</b> para outra data.</div>
     <div class="chips">${chips}</div>
-    <button class="link" id="abreImp" style="margin-top:12px">Importar extrato do banco (OFX ou CSV)</button>
+    <button class="link" id="abreImp" style="margin-top:12px">Importar fatura ou extrato (PDF, OFX ou CSV)</button>
     ${alerta}
     <div class="block" style="margin-top:24px"><div class="eyebrow">Lançamentos do ciclo</div><div id="lst"></div></div>`;
 
@@ -602,7 +611,7 @@ function listaTx(){
           <div class="meta">
             <button class="tag" data-cat="${x.id}">${x.cat}</button>
             <span class="tag c" style="color:${c.cor}">${esc(c.curto)}</span>
-            ${x.pt?`<span class="tag p">${x.pn}/${x.pt}</span>`:""}
+            ${x.pt?`<span class="tag p ${x.pn===1?"nova":""}">${x.pn}/${x.pt}${x.pn===1?" novo":""}</span>`:""}
           </div></div>
         <div class="a">${num(x.valor)}</div>
         <button class="x" data-del="${x.id}" aria-label="Apagar">✕</button></div>`;
@@ -759,13 +768,20 @@ let formCard=false, corNova=CORES[0];
 function viewPainel(){
   const R=resumo(ym), ant=resumo(shiftYm(ym,-1));
   const tot=Math.max(1,R.saida);
-  const seg=[["Fixas",R.fixas,"#8A7BB8"],["Parcelas",R.parc,"#C9603F"],["Dia a dia",R.varv,"#5FB58C"]];
+  const seg=[["Fixas",R.fixas,"#8A7BB8"],
+             ["Parcelas antigas",R.parcAnt,"#C9603F"],
+             ["Parcelas novas",R.parcNova,"#E0A62C"],
+             ["À vista",R.varv,"#5FB58C"]].filter(x=>Math.abs(x[1])>0.005);
 
   const fats=cfg.cards.map(c=>{
-    const v=R.t.filter(x=>x.card===c.id).reduce((a,x)=>a+x.valor,0)
-           +R.fx.filter(f=>f.card===c.id).reduce((a,f)=>a+f.valor,0);
+    const tc=R.t.filter(x=>x.card===c.id);
+    const av=tc.filter(x=>!x.pt).reduce((a,x)=>a+x.valor,0);
+    const pnv=tc.filter(x=>x.pt&&x.pn===1).reduce((a,x)=>a+x.valor,0);
+    const pat=tc.filter(x=>x.pt&&x.pn>1).reduce((a,x)=>a+x.valor,0);
+    const fx=R.fx.filter(f=>f.card===c.id).reduce((a,f)=>a+f.valor,0);
+    const v=av+pnv+pat+fx;
     const vd=venc(ym,c.id);
-    return {c,v,sub:c.fecha?`${dt(abre(ym,c.id))} a ${dt(fecha(ym,c.id))}${vd?` · vence ${dt(vd)}`:""}`:"pagamento imediato"};
+    return {c,v,av,pnv,pat,fx,sub:c.fecha?`${dt(abre(ym,c.id))} a ${dt(fecha(ym,c.id))}${vd?` · vence ${dt(vd)}`:""}`:"pagamento imediato"};
   }).filter(f=>Math.abs(f.v)>0.005);
 
   const cm={};
@@ -792,7 +808,17 @@ function viewPainel(){
       <div class="leg">${seg.map(s=>`<span><i style="background:${s[2]}"></i>${s[0]} ${brl(s[1])}</span>`).join("")}</div></div>`:""}
 
     ${fats.length?`<div class="block"><div class="eyebrow">Faturas do ciclo</div>
-      ${fats.map(f=>`<div class="fat"><div><div class="l" style="color:${f.c.cor}">${esc(f.c.nome)}</div><div class="s">${f.sub}</div></div><div class="v">${brl(f.v)}</div></div>`).join("")}</div>`:""}
+      ${fats.map(f=>{
+        const linhas=[["À vista",f.av,"#5FB58C"],["Parcelas de meses anteriores",f.pat,"#C9603F"],
+                      ["Parcelamentos abertos neste ciclo",f.pnv,"#E0A62C"],["Contas fixas no cartão",f.fx,"#8A7BB8"]]
+                      .filter(l=>Math.abs(l[1])>0.005);
+        const comp=f.pat+f.pnv, pct=f.v>0?Math.round(comp/f.v*100):0;
+        return `<div class="fat col">
+          <div class="fath"><div><div class="l" style="color:${f.c.cor}">${esc(f.c.nome)}</div><div class="s">${f.sub}</div></div><div class="v">${brl(f.v)}</div></div>
+          ${linhas.length>1?`<div class="quebra">${linhas.map(l=>
+            `<span><i style="background:${l[2]}"></i>${l[0]}</span><b>${brl(l[1])}</b>`).join("")}</div>
+          ${comp>0.005?`<div class="s" style="margin-top:10px">${pct}% desta fatura é parcela de compra já feita.</div>`:""}`:""}
+        </div>`;}).join("")}</div>`:""}
 
     ${cs.length&&R.saida>0?`<div class="block"><div class="eyebrow">Onde foi o dinheiro</div>
       ${cs.map(([n,v])=>`<div class="cat"><div class="n">${n}</div><div class="v">${brl(v)}</div>
@@ -851,7 +877,7 @@ function viewPainel(){
         <button id="expo" class="link">Baixar cópia de segurança</button>
         <button id="impo" class="link">Restaurar de um arquivo</button>
         <input type="file" id="impf" accept=".json,application/json" style="display:none">
-        <button id="abreImp2" class="link">Importar extrato do banco (OFX ou CSV)</button>
+        <button id="abreImp2" class="link">Importar fatura ou extrato (PDF, OFX ou CSV)</button>
         <button id="zerar" class="link danger">Apagar todos os meus dados</button>
       </div></div>`;
 
@@ -994,7 +1020,7 @@ function ditar(){
 }
 
 /* ---------- importar extrato: OFX e CSV, tudo dentro do aparelho ---------- */
-let impAberto=false, impCard=null, impLidos=null, impNome="";
+let impAberto=false, impCard=null, impLidos=null, impNome="", impRows=null, impRef=null, impLendo=false, impDecl=null;
 
 function decodifica(buf){
   let t=new TextDecoder("utf-8").decode(buf);
@@ -1045,6 +1071,92 @@ function leCSV(t){
   }
   return out;
 }
+function injeta(src){
+  return new Promise((ok,err)=>{
+    const e=document.createElement("script");
+    e.src=src; e.async=true; e.onload=()=>ok(true); e.onerror=()=>err(new Error(src));
+    document.head.appendChild(e);
+  });
+}
+let libPDF=null;
+function carregaPDF(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(libPDF) return libPDF;
+  const CDN="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  libPDF=(async()=>{
+    let local=false;
+    try{ await injeta("./pdf.min.js"); local=!!window.pdfjsLib; }catch(e){}
+    if(!window.pdfjsLib){ try{ await injeta(CDN+"pdf.min.js"); }catch(e){} }
+    if(!window.pdfjsLib) throw new Error("biblioteca indisponível");
+    try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = local ? "./pdf.worker.min.js" : CDN+"pdf.worker.min.js"; }catch(e){}
+    return window.pdfjsLib;
+  })();
+  return libPDF;
+}
+// Junta os pedaços de texto do PDF em linhas, usando a altura de cada trecho.
+async function linhasPDF(buf){
+  const lib=await carregaPDF();
+  const doc=await lib.getDocument({data:buf,disableFontFace:true}).promise;
+  const linhas=[];
+  for(let p=1;p<=doc.numPages;p++){
+    const pg=await doc.getPage(p), tc=await pg.getTextContent(), mapa={};
+    tc.items.forEach(it=>{
+      if(!it.str||!it.str.trim()) return;
+      const y=Math.round(it.transform[5]/2)*2;
+      (mapa[y]=mapa[y]||[]).push({x:it.transform[4],s:it.str});
+    });
+    Object.keys(mapa).map(Number).sort((a,b)=>b-a).forEach(y=>{
+      const l=mapa[y].sort((a,b)=>a.x-b.x).map(o=>o.s).join(" ").replace(/\s+/g," ").trim();
+      if(l) linhas.push(l);
+    });
+  }
+  try{ doc.destroy(); }catch(e){}
+  return linhas;
+}
+function valorBR(t){
+  const neg=/-/.test(t);
+  const n=parseFloat(String(t).replace(/[^\d,]/g,"").replace(/\./g,"").replace(",","."));
+  return isNaN(n)?null:(neg?-n:n);
+}
+const RE_FIM=/(-?\s*R?\$?\s*-?\s*\d{1,3}(?:\.\d{3})*,\d{2})\s*$/;
+const RE_INI=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/;
+// A fatura leva o nome do mês de vencimento; é assim que descubro a que ciclo ela pertence.
+function refDaFatura(txt){
+  let m=txt.match(/venc(?:imento|e)?[\s\S]{0,60}?(\d{2})\/(\d{2})\/(\d{4})/i);
+  if(!m) m=txt.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  return m ? m[3]+"-"+m[2] : null;
+}
+// Blocos do topo da fatura (resumo, limites, encargos) ficam lado a lado em colunas.
+// Ao remontar as linhas eles se misturam e viram lançamentos falsos — por isso o corte.
+const RE_TAB=/^\s*data\s+(?:descri|hist|lan)|lan[çc]amentos\s+nesta\s+fatura|^\s*hist[óo]rico\b|^\s*transa[çc][õo]es\b|^\s*movimenta[çc]/i;
+const RE_RESUMO=/saldo\s+(?:d[ao]\s+)?fatura|limite\s|total\s+d[ao]\s+fatura|pagamentos\s*\/\s*cr[ée]ditos|encargos|melhor\s+data|fatura\s+fechada|fechamento\s+d|vencimento|valor\s+m[áa]ximo|pagamento\s+m[íi]nimo|compras\s+(?:nacionais|internacionais)|tarifas|pontos\s+livelo|juros\s+de\s+mora|cr[ée]dito\s+rotativo/i;
+const RE_TOTFAT=/total\s+d[ao]\s+fatura[^\d-]{0,25}(-?\d{1,3}(?:\.\d{3})*,\d{2})/i;
+function lePDFtexto(linhas){
+  const tudo=linhas.join("\n");
+  const ref=refDaFatura(tudo);
+  const baseY=ref?+ref.split("-")[0]:new Date().getFullYear();
+  const baseM=ref?+ref.split("-")[1]:new Date().getMonth()+1;
+  const mt=tudo.match(RE_TOTFAT);
+  const declarado=mt?valorBR(mt[1]):null;
+  const corte=linhas.findIndex(l=>RE_TAB.test(l));
+  const corpo=corte>=0?linhas.slice(corte+1):linhas;
+  const out=[];
+  for(const l of corpo){
+    if(RE_RESUMO.test(l)) continue;
+    const md=l.match(RE_INI); if(!md) continue;
+    const mv=l.match(RE_FIM); if(!mv) continue;
+    const v=valorBR(mv[1]); if(v===null||Math.abs(v)<0.005) continue;
+    const dia=+md[1], mes=+md[2];
+    if(!(dia>=1&&dia<=31&&mes>=1&&mes<=12)) continue;
+    let ano=md[3]?+md[3]:(mes>baseM?baseY-1:baseY);
+    if(ano<100) ano+=2000;
+    let d=l.replace(RE_INI,"").replace(RE_FIM,"").replace(/\s+BR\s*$/i,"").replace(/\s+/g," ").trim();
+    if(!d||d.length<2) continue;
+    out.push({iso:ano+"-"+pad(mes)+"-"+pad(dia),v:v,desc:d,fit:""});
+  }
+  return {linhas:out,ref:ref,declarado:declarado};
+}
+
 function limpaDesc(s){
   let d=String(s).replace(/\s+/g," ").trim();
   d=d.replace(/^(mp\s*\*|pg\s*\*|pag\*|pagseguro\s*\*|mercadopago\s*\*|fixpay\d*\*|iz\s*\*|cielo\s*\*)/i,"");
@@ -1057,13 +1169,22 @@ function limpaDesc(s){
 const RE_PARC=/PARC(?:ELA)?\.?\s*(\d{1,2})\s*(?:\/|\s+de\s+|\s)\s*(\d{1,2})\b/i;
 const RE_IGN=/saldo\s+(?:d[ao]\s+)?fatura\s+anterior|pagamento\s+recebido|pagamento\s+de\s+fatura|pagamento\s+fatura|pgto\.?\s*(?:cash|efetuado|fatura)|debito\s+automatico\s+de\s+fatura/i;
 
-function prepara(linhas,cid){
-  let ign=0, dup=0;
+function prepara(linhas,cid,refFixo){
+  let ign=0, dup=0, jaEram=0;
+  // Se você já corrigiu a categoria de um estabelecimento, a próxima importação respeita isso.
+  const aprendido={};
+  tx.forEach(x=>{ if(x.desc&&x.cat) aprendido[norm(x.desc)]=x.cat; });
   const uteis=linhas.filter(r=>{ if(RE_IGN.test(norm(r.desc))||RE_IGN.test(r.desc)){ign++;return false;} return true; });
   const neg=uteis.filter(r=>r.v<0).length;
   const inverte = (uteis.length-neg) > neg;   // arquivo que já traz gasto como positivo
   const fits=new Set(tx.filter(x=>x.card===cid&&x.fit).map(x=>x.fit));
-  const chaves=new Set(tx.filter(x=>x.card===cid&&!x.proj).map(x=>x.iso+"|"+x.valor.toFixed(2)+"|"+norm(x.desc)));
+  // Conta quantos iguais já existem: assim três taxas idênticas no mesmo dia entram as três,
+  // e reimportar o mesmo arquivo continua não duplicando nada.
+  const contagem={};
+  tx.filter(x=>x.card===cid&&!x.proj).forEach(x=>{
+    const k=x.iso+"|"+x.valor.toFixed(2)+"|"+norm(x.desc);
+    contagem[k]=(contagem[k]||0)+1;
+  });
   const novos=[];
   for(const r of uteis){
     const valor = inverte ? r.v : -r.v;              // positivo = saiu dinheiro
@@ -1074,15 +1195,19 @@ function prepara(linhas,cid){
     if(mp && +mp[2]>1 && +mp[1]>=1 && +mp[1]<=+mp[2]){ pn=+mp[1]; pt=+mp[2]; }
     d=limpaDesc(String(r.desc).replace(RE_PARC," "));
     if(r.fit && fits.has(r.fit)){ dup++; continue; }
-    const k=r.iso+"|"+valor.toFixed(2)+"|"+norm(d);
-    if(chaves.has(k)){ dup++; continue; }
-    chaves.add(k); if(r.fit) fits.add(r.fit);
-    novos.push({iso:r.iso,desc:d,valor:valor,cat:valor<0?"Créditos":classify(d),
-                card:cid,ref:refDe(r.iso,cid),pn:pn,pt:pt,fit:r.fit||""});
+    const k=((refFixo&&pt>1)?refFixo+"-01":r.iso)+"|"+valor.toFixed(2)+"|"+norm(d);
+    if(contagem[k]>0){ contagem[k]--; dup++; jaEram+=valor; continue; }
+    if(r.fit) fits.add(r.fit);
+    const ref=refFixo||refDe(r.iso,cid);
+    const iso=(refFixo&&pt>1)?refFixo+"-01":r.iso;   // parcela mostra a data original da compra
+    let cat = valor<0 ? "Créditos" : (aprendido[norm(d)] || classify(d));
+    // Pix que aparece dentro de fatura de cartão é sempre Pix no crédito
+    if(cat==="Outros" && card(cid).fecha>0 && /^pix\b/i.test(d)) cat="Pix no crédito";
+    novos.push({iso:iso,desc:d,valor:valor,cat:cat,card:cid,ref:ref,pn:pn,pt:pt,fit:r.fit||""});
   }
   novos.sort((a,b)=>a.iso<b.iso?1:-1);
   const proj=novos.filter(n=>n.pt>1&&n.pn<n.pt).reduce((a,n)=>a+(n.pt-n.pn),0);
-  return {novos:novos,dup:dup,ign:ign,inverte:inverte,proj:proj,
+  return {novos:novos,dup:dup,ign:ign,inverte:inverte,proj:proj,jaEram:jaEram,
           total:novos.reduce((a,n)=>a+n.valor,0)};
 }
 
@@ -1114,15 +1239,21 @@ function renderImp(){
   const topo=`<div class="ovtop"><b>Importar extrato</b><button id="impX" aria-label="Fechar">✕</button></div>
     <div class="frieze" style="margin:14px 0 20px"></div>`;
 
+  if(impLendo){
+    o.innerHTML=`<div class="ovbox">${topo}
+      <div class="empty">Lendo o PDF… em faturas grandes isso leva alguns segundos.</div></div>`;
+    $("impX").onclick=()=>{impAberto=false;impLidos=null;impLendo=false;render();};
+    return;
+  }
   if(!impLidos){
     o.innerHTML=`<div class="ovbox">${topo}
       <div class="form" style="margin-top:0">
         <div><label>Para qual cartão ou conta</label>
           <select id="impSel">${cfg.cards.map(c=>`<option value="${c.id}" ${c.id===impCard?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></div>
         <button class="go" id="impPick">Escolher o arquivo</button>
-        <input type="file" id="impFile" accept=".ofx,.OFX,.csv,.CSV,.txt,text/csv,application/x-ofx" style="display:none">
+        <input type="file" id="impFile" accept=".ofx,.OFX,.csv,.CSV,.pdf,.PDF,.txt,text/csv,application/pdf,application/x-ofx" style="display:none">
       </div>
-      <div class="hint" style="margin-top:16px">Baixe o extrato ou a fatura no app do seu banco escolhendo <b>OFX</b>. Se só houver <b>CSV</b>, também serve, desde que tenha data, descrição e valor.</div>
+      <div class="hint" style="margin-top:16px">Serve o <b>PDF</b> da fatura, o <b>OFX</b> do extrato ou um <b>CSV</b> com data, descrição e valor. O OFX é o mais exato; o PDF é o mais fácil de conseguir.</div>
       <div class="hint">O arquivo é lido aqui dentro do aparelho e não sai daqui. Lançamento repetido é reconhecido e não entra duas vezes, então pode importar o mesmo extrato sem medo.</div>
     </div>`;
     $("impSel").onchange=e=>{impCard=e.target.value;};
@@ -1130,12 +1261,35 @@ function renderImp(){
     $("impFile").onchange=e=>{
       const f=e.target.files&&e.target.files[0]; if(!f) return;
       impNome=f.name;
+      const ehPDF=/\.pdf$/i.test(f.name)||f.type==="application/pdf";
       const rd=new FileReader();
-      rd.onload=()=>{
-        const t=decodifica(rd.result);
-        const linhas = /<STMTTRN>/i.test(t) ? leOFX(t) : leCSV(t);
-        if(!linhas.length){ alert("Não encontrei lançamentos nesse arquivo. Pelo app do banco, exporte no formato OFX; se for CSV, ele precisa ter data, descrição e valor."); return; }
-        impLidos=prepara(linhas,impCard); render();
+      rd.onload=async()=>{
+        try{
+          let linhas, ref=null;
+          if(ehPDF){
+            impLendo=true; render();
+            const cru=await linhasPDF(rd.result);
+            const r=lePDFtexto(cru);
+            linhas=r.linhas; ref=r.ref; impDecl=r.declarado;
+          }else{
+            impDecl=null;
+            const t=decodifica(rd.result);
+            linhas = /<STMTTRN>/i.test(t) ? leOFX(t) : leCSV(t);
+          }
+          impLendo=false;
+          if(!linhas.length){
+            render();
+            alert(ehPDF
+              ? "Não consegui achar lançamentos nesse PDF. Se a fatura for uma imagem digitalizada, o texto não pode ser lido; nesse caso exporte em OFX ou CSV pelo app do banco."
+              : "Não encontrei lançamentos nesse arquivo. Pelo app do banco, exporte no formato OFX; se for CSV, ele precisa ter data, descrição e valor.");
+            return;
+          }
+          impRows=linhas; impRef=ref;
+          impLidos=prepara(linhas,impCard,impRef); render();
+        }catch(err){
+          impLendo=false; render();
+          alert("Não consegui ler este PDF. Tente exportar a fatura em OFX ou CSV pelo app do banco.");
+        }
       };
       rd.onerror=()=>alert("Não consegui ler o arquivo.");
       rd.readAsArrayBuffer(f); e.target.value="";
@@ -1148,11 +1302,20 @@ function renderImp(){
     if(d.proj) avisos.push(`<b>${d.proj}</b> parcelas futuras serão projetadas nos próximos ciclos`);
     o.innerHTML=`<div class="ovbox">${topo}
       <div class="eyebrow">${esc(impNome)} · ${esc(c.nome)}</div>
+      ${impRef?`<div class="form" style="margin:0 0 14px"><div><label>Esta fatura é de qual mês</label>
+        <select id="impMes">${[-3,-2,-1,0,1,2,3].map(k=>{const r=shiftYm(impRef,k);const[Y,M]=r.split("-");
+          return `<option value="${r}" ${r===impRef?"selected":""}>${MES[+M-1]} de ${Y}</option>`;}).join("")}</select></div></div>`:""}
       <div class="resumo">
         <div class="kpi"><u>Lançamentos novos</u><strong>${d.novos.length}</strong></div>
         <div class="kpi"><u>Soma</u><strong style="color:${d.total<0?"var(--moss)":"var(--ink)"}">${brl(d.total)}</strong></div>
       </div>
-      ${avisos.length?`<div class="alert" style="margin-top:0">${avisos.join(" · ")}.</div>`:""}
+      ${impDecl!==null?(function(){
+        const somaTudo=d.novos.reduce((a,n)=>a+n.valor,0)+d.jaEram;
+        const bate=Math.abs(somaTudo-impDecl)<0.05;
+        return `<div class="alert" style="margin-top:0;border-left-color:${bate?"var(--igapo)":"var(--brick)"}">
+          ${bate?"Confere":"Não confere"}: a fatura diz <b>${brl(impDecl)}</b> e a soma do que eu li dá <b>${brl(somaTudo)}</b>.
+          ${bate?"":" Revise a lista antes de importar."}</div>`;})():""}
+      ${avisos.length?`<div class="alert" style="margin-top:9px">${avisos.join(" · ")}.</div>`:""}
       ${d.inverte?`<div class="alert" style="margin-top:9px">Neste arquivo os gastos vêm com sinal positivo, então inverti a leitura. Confira a lista abaixo antes de confirmar.</div>`:""}
       ${d.novos.length?`<div class="prev">${d.novos.map(n=>{
         const [Y,M,D]=n.iso.split("-").map(Number);
@@ -1167,10 +1330,11 @@ function renderImp(){
         <button class="addbtn" id="impVolta" style="margin-top:0">Escolher outro arquivo</button>
       </div>
     </div>`;
+    if($("impMes"))$("impMes").onchange=ev=>{impRef=ev.target.value;impLidos=prepara(impRows,impCard,impRef);render();};
     if($("impOk"))$("impOk").onclick=gravaImport;
-    $("impVolta").onclick=()=>{impLidos=null;render();};
+    $("impVolta").onclick=()=>{impLidos=null;impRows=null;impRef=null;render();};
   }
-  $("impX").onclick=()=>{impAberto=false;impLidos=null;render();};
+  $("impX").onclick=()=>{impAberto=false;impLidos=null;impRows=null;impRef=null;render();};
 }
 function abreImport(){ impAberto=true; impLidos=null; impCard=impCard||cfg.principal; render(); }
 

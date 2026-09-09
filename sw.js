@@ -1,6 +1,7 @@
 /* Curupix — service worker: deixa o app abrir sem internet */
-const CACHE = "curupix-1.5";
+const CACHE = "curupix-1.8";
 const SHELL = ["./","./index.html","./manifest.webmanifest",
+               "./pdf.min.js","./pdf.worker.min.js",
                "./icon-180.png","./icon-192.png","./icon-512.png","./favicon.png"];
 
 self.addEventListener("install", e => {
